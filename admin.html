@@ -22,7 +22,6 @@
         .admin-header { background: #0f172a; color: white; padding: 20px; border-radius: 12px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
         .admin-title { font-size: 22px; font-weight: 900; color: #38bdf8; }
 
-        /* شريط حالة الاتصال بالمزامنة */
         #networkStatusBar { padding: 10px 15px; border-radius: 8px; margin-bottom: 25px; font-weight: bold; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
         .status-online { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
         .status-offline { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
@@ -63,6 +62,16 @@
 
         #editModal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; display: none; justify-content: center; align-items: center; }
         .modal-content { background: white; padding: 25px; border-radius: 12px; width: 90%; max-width: 450px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
+
+        /* تنسيق قسم التقارير اليومية والشهرية */
+        .report-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 15px; margin-top: 10px; }
+        .report-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 15px; }
+        .stat-item { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; }
+        .stat-label { font-size: 12px; color: #64748b; }
+        .stat-val { font-size: 16px; font-weight: 900; color: #0f172a; margin-top: 2px; }
+        .report-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+        .btn-clear-report { background: #dc2626; color: white; border: none; padding: 8px 14px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer; }
+        .btn-refresh-report { background: #0284c7; color: white; border: none; padding: 8px 14px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer; }
     </style>
 </head>
 <body>
@@ -119,13 +128,44 @@
     <div><span id="currentAdminDisplay">مرحباً بالأدمن</span> <button onclick="logoutAdmin()" style="margin-right:10px; background:#ef4444; color:white; border:none; padding:5px 10px; border-radius:6px; cursor:pointer;">خروج</button></div>
 </div>
 
-<!-- شريط حالة شبكة الاتصال والمزامنة -->
 <div id="networkStatusBar" class="status-online">
     <span id="networkText">🌐 متصل بالإنترنت (سيتم المزامنة مباشرة)</span>
     <span id="syncQueueCount" style="background: rgba(0,0,0,0.1); padding: 2px 8px; border-radius: 4px; font-size: 12px;">غير مزامن: 0</span>
 </div>
 
 <div class="admin-grid">
+
+    <!-- قسم التقارير اليومية والشهرية -->
+    <div class="card" style="grid-column: 1 / -1; border: 2px solid #7c3aed;">
+        <h3 style="color: #6d28d9;">
+            <span>📊 التقارير اليومية وتقرير نهاية الشهر</span>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <input type="date" id="reportDatePicker" onchange="loadDailyAndMonthlyReports()" style="padding: 5px 8px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 13px;">
+                <button type="button" class="btn-refresh-report" onclick="loadDailyAndMonthlyReports()">🔄 تحديث التقارير</button>
+            </div>
+        </h3>
+
+        <!-- التقرير اليومي -->
+        <div class="report-box">
+            <h4 style="color: #0f172a; margin-bottom: 10px;">📅 التقرير اليومي (<span id="selectedDayLabel">-</span>)</h4>
+            <div id="dailyReportStats" class="report-stats"></div>
+            <div id="dailyReportProducts" style="font-size: 13px; color: #334155; background: #fff; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                جاري تحميل تفاصيل مبيعات اليوم...
+            </div>
+            <div class="report-actions">
+                <button type="button" class="btn-clear-report" onclick="clearSelectedDayReport()">🗑️ مسح بيانات هذا اليوم بعد الاطلاع</button>
+            </div>
+        </div>
+
+        <!-- تقرير نهاية الشهر الكامل -->
+        <div class="report-box" style="background: #f5f3ff; border-color: #c4b5fd; margin-top: 15px;">
+            <h4 style="color: #5b21b6; margin-bottom: 10px;">🗓️ تقرير الشهر الكامل (<span id="selectedMonthLabel">-</span>)</h4>
+            <div id="monthlyReportStats" class="report-stats"></div>
+            <div id="monthlyReportProducts" style="font-size: 13px; color: #334155; background: #fff; padding: 10px; border-radius: 8px; border: 1px solid #ddd6fe;">
+                جاري تحميل تفاصيل مبيعات الشهر...
+            </div>
+        </div>
+    </div>
 
     <div class="card" id="adminManagementCard" style="grid-column: 1 / -1; display: none; background: #f0fdf4; border: 2px solid #16a34a;">
         <h3 style="color: #166534;">👥 إدارة طلبات الدخول والصلاحيات للمشرفين</h3>
@@ -135,7 +175,6 @@
         </div>
     </div>
     
-    <!-- قسم إضافة بوكس العروض اليومية -->
     <div class="card" style="border: 2px solid #0284c7; background: #f8fafc;">
         <h3 style="color: #0284c7;">🎁 إضافة بوكس عرض جديد (يدعم بدون نت)</h3>
         <form id="addBoxForm" onsubmit="saveBoxOffer(event)">
@@ -163,7 +202,6 @@
         </form>
     </div>
 
-    <!-- قسم رفع فيديو العرض -->
     <div class="card">
         <h3>🎥 إضافة فيديو عرض جديد من هاتفك (TikTok Style)</h3>
         <form id="addVideoForm" onsubmit="saveVideoOffer(event)">
@@ -184,7 +222,6 @@
         </form>
     </div>
 
-    <!-- قسم إضافة منتج عادي -->
     <div class="card">
         <h3>➕ إضافة منتج جديد يدوياً (يدعم بدون نت)</h3>
         <form id="addProductForm" onsubmit="saveProduct(event)">
@@ -291,12 +328,14 @@
   };
 
   window.onload = function() {
+      const todayStr = new Date().toISOString().split('T')[0];
+      document.getElementById('reportDatePicker').value = todayStr;
+
       populateCategoryDropdowns();
       checkAdminAuth();
       setupNetworkListeners();
   };
 
-  // مراقبة الاتصال وبدء المزامنة التلقائية
   function setupNetworkListeners() {
       window.addEventListener('online', handleNetworkChange);
       window.addEventListener('offline', handleNetworkChange);
@@ -366,6 +405,115 @@
       if (remainingQueue.length === 0) {
           loadAdminProducts();
           loadAdminBoxes();
+      }
+  }
+
+  // تحميل التقرير اليومي وتقرير الشهر الكامل
+  async function loadDailyAndMonthlyReports() {
+      const dateInput = document.getElementById('reportDatePicker').value || new Date().toISOString().split('T')[0];
+      const monthPrefix = dateInput.slice(0, 7); // YYYY-MM
+
+      document.getElementById('selectedDayLabel').innerText = dateInput;
+      document.getElementById('selectedMonthLabel').innerText = monthPrefix;
+
+      if (!navigator.onLine) {
+          document.getElementById('dailyReportProducts').innerText = '📴 التقارير تتطلب الاتصال بالإنترنت.';
+          document.getElementById('monthlyReportProducts').innerText = '📴 التقارير تتطلب الاتصال بالإنترنت.';
+          return;
+      }
+
+      try {
+          const snapshot = await db.collection('orders').get();
+          const dayOrders = [];
+          const monthOrders = [];
+
+          snapshot.forEach(doc => {
+              const data = { docId: doc.id, ...doc.data() };
+              const orderDate = data.dateString || '';
+              if (orderDate === dateInput) {
+                  dayOrders.push(data);
+              }
+              if (orderDate.startsWith(monthPrefix)) {
+                  monthOrders.push(data);
+              }
+          });
+
+          renderSummaryBlock(dayOrders, 'dailyReportStats', 'dailyReportProducts', 'لا توجد مبيعات مسجلة في هذا اليوم.');
+          renderSummaryBlock(monthOrders, 'monthlyReportStats', 'monthlyReportProducts', 'لا توجد مبيعات مسجلة في هذا الشهر.');
+      } catch (err) {
+          console.error('خطأ في تحميل التقارير:', err);
+          document.getElementById('dailyReportProducts').innerText = '❌ تعذر تحميل التقرير اليومي.';
+          document.getElementById('monthlyReportProducts').innerText = '❌ تعذر تحميل تقرير الشهر.';
+      }
+  }
+
+  function renderSummaryBlock(ordersList, statsContainerId, productsContainerId, emptyText) {
+      let totalOrders = ordersList.length;
+      let totalItems = 0;
+      let subtotalSum = 0;
+      let deliverySum = 0;
+      let tipsSum = 0;
+      let totalRevenue = 0;
+      const prodMap = {};
+
+      ordersList.forEach(order => {
+          subtotalSum += Number(order.subtotal || 0);
+          deliverySum += Number(order.deliveryFee || 0);
+          tipsSum += Number(order.tip || 0);
+          totalRevenue += Number(order.finalTotal || 0);
+
+          if (Array.isArray(order.items)) {
+              order.items.forEach(item => {
+                  const qty = Number(item.qty || 0);
+                  totalItems += qty;
+                  const name = item.name || 'منتج';
+                  prodMap[name] = (prodMap[name] || 0) + qty;
+              });
+          }
+      });
+
+      document.getElementById(statsContainerId).innerHTML = `
+          <div class="stat-item"><div class="stat-label">عدد الطلبات</div><div class="stat-val">${totalOrders}</div></div>
+          <div class="stat-item"><div class="stat-label">إجمالي القطع</div><div class="stat-val">${totalItems} قطعة</div></div>
+          <div class="stat-item"><div class="stat-label">قيمة المنتجات</div><div class="stat-val">${subtotalSum} ج</div></div>
+          <div class="stat-item"><div class="stat-label">التوصيل + الإكراميات</div><div class="stat-val">${deliverySum + tipsSum} ج</div></div>
+          <div class="stat-item"><div class="stat-label">الإجمالي الكلي</div><div class="stat-val" style="color:#16a34a;">${totalRevenue} ج</div></div>
+      `;
+
+      const keys = Object.keys(prodMap);
+      if (keys.length === 0) {
+          document.getElementById(productsContainerId).innerHTML = `<span style="color:#64748b;">${emptyText}</span>`;
+      } else {
+          let listHtml = '<strong>تفصيل القطع المباعة:</strong><ul style="margin-top:6px; padding-right:20px;">';
+          keys.forEach(k => {
+              listHtml += `<li>${k}: <strong>${prodMap[k]} قطعة</strong></li>`;
+          });
+          listHtml += '</ul>';
+          document.getElementById(productsContainerId).innerHTML = listHtml;
+      }
+  }
+
+  async function clearSelectedDayReport() {
+      const dateInput = document.getElementById('reportDatePicker').value || new Date().toISOString().split('T')[0];
+      if (!navigator.onLine) {
+          alert('📴 يتطلب مسح السجلات الاتصال بالإنترنت.');
+          return;
+      }
+      if (!confirm(`هل أنت متأكد من مسح جميع طلبات وتقرير يوم (${dateInput}) بعد الاطلاع عليه؟`)) {
+          return;
+      }
+      try {
+          const snapshot = await db.collection('orders').where('dateString', '==', dateInput).get();
+          const batch = db.batch();
+          snapshot.forEach(doc => {
+              batch.delete(doc.ref);
+          });
+          await batch.commit();
+          alert(`✅ تم مسح بيانات تقرير يوم (${dateInput}) بنجاح.`);
+          loadDailyAndMonthlyReports();
+      } catch (err) {
+          console.error('خطأ في مسح تقرير اليوم:', err);
+          alert('❌ حدث خطأ أثناء مسح التقرير.');
       }
   }
 
@@ -541,6 +689,7 @@
           document.getElementById('adminManagementCard').style.display = 'block';
           if (navigator.onLine) loadAccessRequests();
       }
+      loadDailyAndMonthlyReports();
       loadAdminProducts();
       loadAdminBoxes();
       loadAdminVideos();
@@ -574,7 +723,6 @@
       saveOfflineQueue(queue);
   }
 
-  // حفظ البوكس
   async function saveBoxOffer(e) {
       e.preventDefault();
       const name = document.getElementById('bName').value.trim();
@@ -666,7 +814,6 @@
       }
   }
 
-  // حفظ المنتج العادي
   async function saveProduct(e) {
       e.preventDefault();
       const name = document.getElementById('pName').value.trim();
