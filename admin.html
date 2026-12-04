@@ -60,10 +60,9 @@
         .btn-approve { background: #16a34a; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: bold; }
         .btn-block { background: #ef4444; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: bold; margin-right: 5px; }
 
-        #editModal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; display: none; justify-content: center; align-items: center; }
+        #editModal, #editBoxModal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; display: none; justify-content: center; align-items: center; }
         .modal-content { background: white; padding: 25px; border-radius: 12px; width: 90%; max-width: 450px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
 
-        /* تنسيق قسم التقارير اليومية والشهرية */
         .report-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 15px; margin-top: 10px; }
         .report-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 15px; }
         .stat-item { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; }
@@ -71,6 +70,7 @@
         .stat-val { font-size: 16px; font-weight: 900; color: #0f172a; margin-top: 2px; }
         .report-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
         .btn-clear-report { background: #dc2626; color: white; border: none; padding: 8px 14px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer; }
+        .btn-clear-report:disabled { background: #94a3b8; cursor: not-allowed; }
         .btn-refresh-report { background: #0284c7; color: white; border: none; padding: 8px 14px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer; }
     </style>
 </head>
@@ -123,6 +123,38 @@
     </div>
 </div>
 
+<div id="editBoxModal">
+    <div class="modal-content">
+        <h3 style="color: #0284c7; margin-bottom: 15px; border-bottom: 2px solid #f1f5f9; padding-bottom: 8px;">✏️ تعديل بوكس العرض</h3>
+        <form id="editBoxForm" onsubmit="updateBoxData(event)">
+            <input type="hidden" id="editBoxId">
+            <div class="form-group">
+                <label>اسم البوكس:</label>
+                <input type="text" id="editBName" required>
+            </div>
+            <div class="form-group">
+                <label>سعر البوكس الإجمالي (بالجنيه):</label>
+                <input type="number" id="editBPrice" required>
+            </div>
+            <div class="form-group">
+                <label>مكونات ومحتويات البوكس:</label>
+                <textarea id="editBDesc" rows="3" required></textarea>
+            </div>
+            <div class="form-group">
+                <label>تغيير صورة البوكس (اختياري) 🖼️:</label>
+                <input type="file" id="editBImgFile" accept="image/*" onchange="previewEditBoxImage(this)">
+                <div class="img-preview" id="editBoxPreviewContainer" style="margin-top: 5px;">
+                    <img id="editBoxImgPreview" alt="معاينة صورة البوكس" style="display: block; max-height: 100px;">
+                </div>
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 15px;">
+                <button type="submit" class="btn-submit" style="margin-top:0; background:#0284c7;">حفظ تعديلات البوكس</button>
+                <button type="button" onclick="closeEditBoxModal()" style="background:#64748b; color:white; border:none; padding:12px; border-radius:8px; font-weight:bold; cursor:pointer; width:100%;">إلغاء</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div class="admin-header">
     <div class="admin-title">⚙️ لوحة إدارة متجر ماركت نت</div>
     <div><span id="currentAdminDisplay">مرحباً بالأدمن</span> <button onclick="logoutAdmin()" style="margin-right:10px; background:#ef4444; color:white; border:none; padding:5px 10px; border-radius:6px; cursor:pointer;">خروج</button></div>
@@ -135,7 +167,6 @@
 
 <div class="admin-grid">
 
-    <!-- قسم التقارير اليومية والشهرية -->
     <div class="card" style="grid-column: 1 / -1; border: 2px solid #7c3aed;">
         <h3 style="color: #6d28d9;">
             <span>📊 التقارير اليومية وتقرير نهاية الشهر</span>
@@ -145,7 +176,6 @@
             </div>
         </h3>
 
-        <!-- التقرير اليومي -->
         <div class="report-box">
             <h4 style="color: #0f172a; margin-bottom: 10px;">📅 التقرير اليومي (<span id="selectedDayLabel">-</span>)</h4>
             <div id="dailyReportStats" class="report-stats"></div>
@@ -153,16 +183,19 @@
                 جاري تحميل تفاصيل مبيعات اليوم...
             </div>
             <div class="report-actions">
-                <button type="button" class="btn-clear-report" onclick="clearSelectedDayReport()">🗑️ مسح بيانات هذا اليوم بعد الاطلاع</button>
+                <button type="button" class="btn-clear-report" onclick="clearSelectedDayReport()">🗑️ مسح بيانات هذا اليوم فقط (لا يمسح الشهر)</button>
             </div>
         </div>
 
-        <!-- تقرير نهاية الشهر الكامل -->
         <div class="report-box" style="background: #f5f3ff; border-color: #c4b5fd; margin-top: 15px;">
             <h4 style="color: #5b21b6; margin-bottom: 10px;">🗓️ تقرير الشهر الكامل (<span id="selectedMonthLabel">-</span>)</h4>
             <div id="monthlyReportStats" class="report-stats"></div>
             <div id="monthlyReportProducts" style="font-size: 13px; color: #334155; background: #fff; padding: 10px; border-radius: 8px; border: 1px solid #ddd6fe;">
                 جاري تحميل تفاصيل مبيعات الشهر...
+            </div>
+            <div class="report-actions">
+                <button type="button" id="clearMonthBtn" class="btn-clear-report" onclick="clearCompletedMonthReport()">🗑️ مسح تقرير الشهر (متاح بعد انتهاء الشهر فقط)</button>
+                <small id="monthLockStatus" style="color: #5b21b6; font-weight: bold; align-self: center;"></small>
             </div>
         </div>
     </div>
@@ -300,6 +333,7 @@
   let currentBase64Image = "";
   let editBase64Image = "";
   let currentBoxBase64Image = "";
+  let editBoxBase64Image = "";
   let compressedVideoBase64 = "";
 
   const firebaseConfig = {
@@ -408,13 +442,30 @@
       }
   }
 
-  // تحميل التقرير اليومي وتقرير الشهر الكامل
+  function isMonthFinished(monthPrefix) {
+      const now = new Date();
+      const currentMonthPrefix = now.toISOString().slice(0, 7);
+      return monthPrefix < currentMonthPrefix;
+  }
+
   async function loadDailyAndMonthlyReports() {
       const dateInput = document.getElementById('reportDatePicker').value || new Date().toISOString().split('T')[0];
-      const monthPrefix = dateInput.slice(0, 7); // YYYY-MM
+      const monthPrefix = dateInput.slice(0, 7);
 
       document.getElementById('selectedDayLabel').innerText = dateInput;
       document.getElementById('selectedMonthLabel').innerText = monthPrefix;
+
+      const monthFinished = isMonthFinished(monthPrefix);
+      const clearMonthBtn = document.getElementById('clearMonthBtn');
+      const monthLockStatus = document.getElementById('monthLockStatus');
+
+      if (monthFinished) {
+          clearMonthBtn.disabled = false;
+          monthLockStatus.innerText = '✅ الشهر منتهٍ ويمكنك مسح تقريره.';
+      } else {
+          clearMonthBtn.disabled = true;
+          monthLockStatus.innerText = '🔒 مسح تقرير الشهر يفتح تلقائياً بعد انتهاء الشهر.';
+      }
 
       if (!navigator.onLine) {
           document.getElementById('dailyReportProducts').innerText = '📴 التقارير تتطلب الاتصال بالإنترنت.';
@@ -493,13 +544,14 @@
       }
   }
 
+  // مسح طلبات اليوم المحدد فقط دون المساس ببقية أيام الشهر
   async function clearSelectedDayReport() {
       const dateInput = document.getElementById('reportDatePicker').value || new Date().toISOString().split('T')[0];
       if (!navigator.onLine) {
           alert('📴 يتطلب مسح السجلات الاتصال بالإنترنت.');
           return;
       }
-      if (!confirm(`هل أنت متأكد من مسح جميع طلبات وتقرير يوم (${dateInput}) بعد الاطلاع عليه؟`)) {
+      if (!confirm(`هل أنت متأكد من مسح تقرير يوم (${dateInput}) فقط؟ لن يتم مسح بقية أيام الشهر.`)) {
           return;
       }
       try {
@@ -509,11 +561,45 @@
               batch.delete(doc.ref);
           });
           await batch.commit();
-          alert(`✅ تم مسح بيانات تقرير يوم (${dateInput}) بنجاح.`);
+          alert(`✅ تم مسح تقرير يوم (${dateInput}) فقط مع الاحتفاظ بتقرير الشهر.`);
           loadDailyAndMonthlyReports();
       } catch (err) {
           console.error('خطأ في مسح تقرير اليوم:', err);
-          alert('❌ حدث خطأ أثناء مسح التقرير.');
+          alert('❌ حدث خطأ أثناء مسح التقرير اليومي.');
+      }
+  }
+
+  // مسح تقرير الشهر فقط بعد انتهاء الشهر
+  async function clearCompletedMonthReport() {
+      const dateInput = document.getElementById('reportDatePicker').value || new Date().toISOString().split('T')[0];
+      const monthPrefix = dateInput.slice(0, 7);
+
+      if (!isMonthFinished(monthPrefix)) {
+          alert('🔒 لا يمكن مسح تقرير الشهر قبل انتهاء الشهر بالكامل.');
+          return;
+      }
+      if (!navigator.onLine) {
+          alert('📴 يتطلب مسح السجلات الاتصال بالإنترنت.');
+          return;
+      }
+      if (!confirm(`هل أنت متأكد من مسح تقرير الشهر المنتهي (${monthPrefix}) بالكامل؟`)) {
+          return;
+      }
+      try {
+          const snapshot = await db.collection('orders').get();
+          const batch = db.batch();
+          snapshot.forEach(doc => {
+              const d = doc.data();
+              if (d.dateString && d.dateString.startsWith(monthPrefix)) {
+                  batch.delete(doc.ref);
+              }
+          });
+          await batch.commit();
+          alert(`✅ تم مسح تقرير الشهر (${monthPrefix}) بنجاح.`);
+          loadDailyAndMonthlyReports();
+      } catch (err) {
+          console.error('خطأ في مسح تقرير الشهر:', err);
+          alert('❌ حدث خطأ أثناء مسح تقرير الشهر.');
       }
   }
 
@@ -579,6 +665,21 @@
           reader.onload = function(e) {
               compressAndBase64(e.target.result, 600, 0.7, function(compressedBase64) {
                   editBase64Image = compressedBase64;
+                  previewImg.src = compressedBase64;
+                  previewImg.style.display = 'block';
+              });
+          };
+          reader.readAsDataURL(input.files[0]);
+      }
+  }
+
+  function previewEditBoxImage(input) {
+      const previewImg = document.getElementById('editBoxImgPreview');
+      if (input.files && input.files[0]) {
+          const reader = new FileReader();
+          reader.onload = function(e) {
+              compressAndBase64(e.target.result, 600, 0.7, function(compressedBase64) {
+                  editBoxBase64Image = compressedBase64;
                   previewImg.src = compressedBase64;
                   previewImg.style.display = 'block';
               });
@@ -792,11 +893,61 @@
                   <div style="font-weight:700; font-size:15px; color:#0284c7;">${b.name} ${syncBadge}</div>
                   <div style="font-size:13px; color:#16a34a; font-weight:bold; margin-bottom:5px;">السعر: ${b.price} جنيه</div>
                   <div style="font-size:12px; color:#475569; white-space: pre-line; background:#fff; padding:6px; border-radius:6px; border:1px solid #e2e8f0; margin-bottom:10px; max-height:80px; overflow-y:auto;">${b.desc}</div>
-                  <button class="btn-delete" onclick="deleteBox('${b.id}')" style="width:100%;">حذف البوكس 🗑️</button>
+                  <div style="display:flex; gap:6px;">
+                      <button class="btn-edit" onclick="openEditBoxModal('${b.id}', '${escapeHtml(b.name)}', ${b.price}, '${escapeHtml(b.desc || '')}')" style="flex:1;">تعديل ✏️</button>
+                      <button class="btn-delete" onclick="deleteBox('${b.id}')" style="flex:1;">حذف 🗑️</button>
+                  </div>
               </div>
           `;
       });
       container.innerHTML = html;
+  }
+
+  function openEditBoxModal(id, name, price, desc) {
+      document.getElementById('editBoxId').value = id;
+      document.getElementById('editBName').value = name;
+      document.getElementById('editBPrice').value = price;
+      document.getElementById('editBDesc').value = desc;
+      editBoxBase64Image = "";
+      document.getElementById('editBoxImgPreview').style.display = 'none';
+      document.getElementById('editBoxModal').style.display = 'flex';
+  }
+
+  function closeEditBoxModal() {
+      document.getElementById('editBoxModal').style.display = 'none';
+  }
+
+  async function updateBoxData(e) {
+      e.preventDefault();
+      const id = document.getElementById('editBoxId').value;
+      const name = document.getElementById('editBName').value.trim();
+      const price = parseFloat(document.getElementById('editBPrice').value);
+      const desc = document.getElementById('editBDesc').value.trim();
+
+      const updateData = { name, price, desc };
+      if (editBoxBase64Image) {
+          updateData.img = editBoxBase64Image;
+      }
+
+      try {
+          if (id.startsWith('box_local_')) {
+              let boxes = JSON.parse(localStorage.getItem('market_local_boxes') || '[]');
+              boxes = boxes.map(b => b.id === id ? { ...b, ...updateData } : b);
+              localStorage.setItem('market_local_boxes', JSON.stringify(boxes));
+          } else if (navigator.onLine) {
+              await db.collection('boxes').doc(id).update(updateData);
+          } else {
+              alert('📴 تعديل البوكس السحابي يتطلب الاتصال بالإنترنت.');
+              return;
+          }
+
+          closeEditBoxModal();
+          alert('✅ تم تعديل بيانات البوكس بنجاح!');
+          loadAdminBoxes();
+      } catch (err) {
+          console.error(err);
+          alert('❌ حدث خطأ أثناء تعديل البوكس.');
+      }
   }
 
   async function deleteBox(id) {
