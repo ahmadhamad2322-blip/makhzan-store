@@ -3,7 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ماركت نت</title>
+    <title>ماركت نت | Market Net - تسوق أونلاين بأفضل العروض</title>
+    <meta name="description" content="ماركت نت (Market Net) متجر إلكتروني متكامل للبقالة، المنظفات، المجمدات، العطارة، ومستحضرات التجميل بأقوى العروض اليومية والتوصيل السريع.">
+    <meta name="keywords" content="ماركت نت, Market Net, سوبر ماركت اونلاين, منظفات, بقالة, مجمدات, عطارة, عروض يومية">
+    <meta name="robots" content="index, follow">
+
+    <!-- بيانات الظهور عند المشاركة أو في البحث -->
+    <meta property="og:title" content="ماركت نت | Market Net">
+    <meta property="og:description" content="كل اللي تحتاجه ست البيت موجود في ماركت نت بأقوى العروض اليومية.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="ماركت نت">
+
+    <!-- بيانات منظمة لتعريف المتجر لمحركات البحث -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Store",
+      "name": "ماركت نت - Market Net",
+      "description": "متجر ماركت نت للبقالة، المنظفات، المجمدات، العطارة، ومستحضرات التجميل بأقوى العروض اليومية.",
+      "inLanguage": "ar"
+    }
+    </script>
+
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
     
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
@@ -644,7 +665,6 @@
       document.getElementById('cartModal').style.display = 'none';
   }
 
-  // مشاركة رابط المتجر/البرنامج بدون فرض مشاركة كود الخصم فقط
   function shareAppUrl() {
       const appUrl = window.location.origin + window.location.pathname;
       const shareText = `🛒 جربي التسوق الآن من متجر "ماركت نت" واحصل على أفضل العروض والخصومات:\n\n${appUrl}`;
@@ -796,7 +816,18 @@
       }
   }
 
-  // إرسال الطلب وحفظه في قواعد البيانات
+  function generateOrderSecuritySignature(orderId, finalTotal, itemsCount) {
+      const secretSalt = "MNET_2026_SECURE";
+      const rawString = `${orderId}-${finalTotal}-${itemsCount}-${secretSalt}`;
+      let hash = 0;
+      for (let i = 0; i < rawString.length; i++) {
+          const char = rawString.charCodeAt(i);
+          hash = ((hash << 5) - hash) + char;
+          hash |= 0;
+      }
+      return "SEC-" + Math.abs(hash).toString(36).toUpperCase();
+  }
+
   async function sendOrderToWhatsApp(e) {
       e.preventDefault();
       if (cart.length === 0) {
@@ -809,10 +840,12 @@
       const payMethod = document.getElementById('payMethod').value;
       
       let subtotal = 0;
+      let totalItemsCount = 0;
       let orderItemsDetails = [];
       cart.forEach((item) => {
           const itemTotal = item.price * item.qty;
           subtotal += itemTotal;
+          totalItemsCount += item.qty;
           orderItemsDetails.push({
               name: item.name,
               type: item.type,
@@ -826,7 +859,12 @@
       const tipFee = parseFloat(document.getElementById('tipAmount').value) || 0;
       const finalTotal = (subtotal - discountAmount) + currentDeliveryFee + tipFee;
 
+      const orderId = "ORD-" + Math.floor(100000 + Math.random() * 900000);
+      const securitySignature = generateOrderSecuritySignature(orderId, finalTotal, totalItemsCount);
+
       const orderData = {
+          orderId: orderId,
+          securitySignature: securitySignature,
           customerName: name,
           customerPhone: phone,
           address: address,
@@ -847,7 +885,11 @@
           console.error("خطأ في حفظ الطلب:", err);
       }
 
-      let message = `🛒 *طلب جديد من متجر ماركت نت*\n\n`;
+      let message = `🛒 *فاتورة طلب إلكترونية - ماركت نت*\n`;
+      message += `🧾 *رقم الفاتورة:* #${orderId}\n`;
+      message += `🔒 *رمز التحقق:* ${securitySignature}\n`;
+      message += `⚠️ _(فاتورة مسجلة إلكترونياً - يرجى عدم تعديل النص لإتمام الطلب)_\n\n`;
+      
       message += `👤 *الاسم:* ${name}\n`;
       message += `📞 *الهاتف:* ${phone}\n`;
       message += `📍 *العنوان:* ${address}\n`;
@@ -869,20 +911,18 @@
       if (discountAmount > 0) message += `الخصم (5%): -${discountAmount} ج\n`;
       message += `التوصيل (حسب الموقع): ${currentDeliveryFee} ج\n`;
       if (tipFee > 0) message += `إكرامية الديلفري: ${tipFee} ج\n`;
-      message += `*الإجمالي النهائي:* ${finalTotal} ج\n`;
+      message += `*الإجمالي النهائي المعتمد:* ${finalTotal} ج\n`;
       
       const encodedMessage = encodeURIComponent(message);
       window.open(`https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodedMessage}`, '_blank');
   }
 
-  // إرسال التقرير اليومي أوتوماتيكياً للواتساب بعد 12 منتصف الليل
   function initMidnightReportAutoSender() {
       setInterval(async () => {
           const now = new Date();
           const hours = now.getHours();
           const minutes = now.getMinutes();
           
-          // التأكد من حلول منتصف الليل (00:00 إلى 00:05)
           if (hours === 0 && minutes <= 5) {
               const lastReportDate = localStorage.getItem('last_auto_report_sent');
               const todayStr = now.toISOString().split('T')[0];
@@ -890,7 +930,6 @@
               if (lastReportDate !== todayStr) {
                   localStorage.setItem('last_auto_report_sent', todayStr);
                   
-                  // حساب تاريخ اليوم السابق (اليوم الذي انتهى)
                   const yesterday = new Date(now);
                   yesterday.setDate(yesterday.getDate() - 1);
                   const targetDateStr = yesterday.toISOString().split('T')[0];
@@ -898,7 +937,7 @@
                   await sendDailyReportToWhatsAppAuto(targetDateStr);
               }
           }
-      }, 60000); // يفحص كل دقيقة تلقائياً
+      }, 60000);
   }
 
   async function sendDailyReportToWhatsAppAuto(targetDateStr) {
